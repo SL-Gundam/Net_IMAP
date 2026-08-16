@@ -1,3 +1,11 @@
+## Fork Information
+
+This repository is a fork of pear/Net_IMAP.
+
+The fork contains modifications required by the EmailReporting plugin for MantisBT and is maintained by SL-Gundam.
+
+
+## Original README
 This package is http://pear.php.net/package/Net_IMAP and has been migrated from https://svn.php.net/repository/pear/packages/Net_IMAP
 
 Please report all new issues via the PEAR bug tracker.

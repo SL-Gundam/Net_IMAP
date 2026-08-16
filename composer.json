@@ -14,19 +14,25 @@
             "email": "damlists@cnba.uba.ar",
             "name": "Damian Alejandro Fernandez Sosa",
             "role": "Lead"
+        },
+        {
+            "name": "SL-Gundam",
+            "role": "Maintainer",
+            "homepage": "https://github.com/SL-Gundam"
         }
+
     ],
     "autoload": {
         "psr-0": {
             "Net": "./"
         }
     },
-    "description": "More info available on: http://pear.php.net/package/Net_IMAP",
+    "description": "Fork of pear/Net_IMAP with fixes/improvements for EmailReporting",
     "include-path": [
         "./"
     ],
     "license": "PHP-3.01",
-    "name": "pear/net_imap",
+    "name": "sl-gundam/net_imap",
     "support": {
         "issues": "http://pear.php.net/bugs/search.php?cmd=display&package_name[]=Net_IMAP",
         "source": "https://github.com/pear/Net_IMAP"
