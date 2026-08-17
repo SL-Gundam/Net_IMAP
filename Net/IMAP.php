@@ -49,7 +49,10 @@ class Net_IMAP extends Net_IMAPProtocol
                       $encoding = 'ISO-8859-1')
     {
         parent::__construct();
-        $ret             = $this->connect($host, $port, $enableSTARTTLS);
+        // ERP-modification: We want to do some other stuff before we connect so provide a way to skip this
+        if ($host === NULL) {
+            $ret             = $this->connect($host, $port, $enableSTARTTLS);
+        }
         $this->_encoding = $encoding;
     }
 
@@ -1892,7 +1895,9 @@ class Net_IMAP extends Net_IMAPProtocol
         if (isset($ret['PARSED'])) {
             foreach ($ret['PARSED'] as $msg_flags) {
                 if (isset($msg_flags['EXT']['FLAGS'])) {
-                    $flags[] = $msg_flags['EXT']['FLAGS'];
+                    // ERP-modification: Need to know the NRO so that EmailReporting can cache the results
+                    //$flags[] = $msg_flags['EXT']['FLAGS'];
+                    $flags[$msg_flags['NRO']] = $msg_flags['EXT']['FLAGS'];
                 }
             }
         }

@@ -35,7 +35,9 @@ class Net_IMAPProtocol
      * The auth methods this class support
      * @var array
      */
-    var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'LOGIN');
+    // ERP-modification: Add XOAUTH2 support
+    //var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'LOGIN');
+    var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'LOGIN', 'XOAUTH2');
 
 
     /**
@@ -158,6 +160,15 @@ class Net_IMAPProtocol
     var $_encoding = 'ISO-8859-1';
 
 
+    // ERP-modification: Fix for PHP 8.3
+    /**
+     * lastline
+     * @var string
+     * @access private
+     */
+    var $lastline = NULL;
+
+
     /**
      * Constructor
      *
@@ -173,7 +184,10 @@ class Net_IMAPProtocol
          * Include the Auth_SASL package.  If the package is not available,
          * we disable the authentication methods that depend upon it.
          */
-        if ((@include_once 'Auth/SASL.php') == false) {
+        // ERP-modification: Better class check
+        //if ((@include_once 'Auth/SASL.php') == false) {
+        @include_once 'Auth/SASL.php';
+        if (!class_exists('Auth_SASL')) {
             foreach ($this->supportedSASLAuthMethods as $SASLMethod) {
                 $pos = array_search($SASLMethod, $this->supportedAuthMethods);
                 unset($this->supportedAuthMethods[$pos]);
@@ -207,11 +221,14 @@ class Net_IMAPProtocol
         if ($error instanceOf PEAR_Error) {
             return $error;
         }
+        // ERP-modification: Creates more problems then it fixes so we disable it
+/*
         if ($port == 993) {
             if (!$this->_socket->enableCrypto(true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) { 
                 return new PEAR_Error('Failed to set crypto');
             }
         }
+*/
 
         if ($this->_getRawResponse() instanceOf PEAR_Error) {
             return new PEAR_Error('unable to open socket');
@@ -538,6 +555,10 @@ class Net_IMAPProtocol
 
 
         switch ($method) {
+        // ERP-modification: Add XOAUTH2 support
+        case 'XOAUTH2':
+            $result = $this->_authXOAUTH2($uid, $pwd, $cmdid);
+            break;
         case 'DIGEST-MD5':
             $result = $this->_authDigestMD5($uid, $pwd, $cmdid);
             break;
@@ -557,6 +578,48 @@ class Net_IMAPProtocol
         $args = $this->_getRawResponse($cmdid);
         return $this->_genericImapResponseParser($args, $cmdid);
 
+    }
+
+
+
+    // ERP-modification: Add XOAUTH2 support
+    /**
+     * Authenticates the user using the XOAUTH2 method.
+     *
+     * @param string $uid   The userid to authenticate as.
+     * @param string $pwd   The accesstoken to authenticate with.
+     * @param string $cmdid The cmdID.
+     *
+     * @return array Returns an array containing the response
+     * @access private
+     * @since 1.0
+     */
+    function _authXOAUTH2($uid, $pwd, $cmdid)
+    {
+        $error = $this->_putCMD($cmdid,
+                                                  'AUTHENTICATE',
+                                                  'XOAUTH2');
+        if ($error instanceOf PEAR_Error) {
+            return $error;
+        }
+
+        $args = $this->_recvLn();
+        if ($args instanceOf PEAR_Error) {
+            return $args;
+        }
+
+        $this->_getNextToken($args, $plus);
+        $this->_getNextToken($args, $space);
+        $this->_getNextToken($args, $challenge);
+
+        $challenge  = base64_decode($challenge);
+        $authString = 'user=' . $uid . "\x01" . 'auth=Bearer ' . $pwd . "\x01\x01";
+        $auth_str   = base64_encode($authString);
+
+        $error = $this->_send($auth_str . "\r\n");
+        if ($error instanceOf PEAR_Error) {
+            return $error;
+        }
     }
 
 
@@ -850,11 +913,15 @@ class Net_IMAPProtocol
     {
         $mailbox_name = $this->_createQuotedString($mailbox);
         $ret          = $this->_genericCommand('EXAMINE', $mailbox_name);
-        $parsed       = '';
+        // ERP-modification: Fixed issue with PHP 7.1.x
+        //$parsed       = '';
+        $parsed       = array();
 
         if (isset($ret['PARSED'])) {
             for ($i=0; $i<count($ret['PARSED']); $i++) {
                 if (array_key_exists('EXT', $ret['PARSED'][$i]) 
+                // ERP-modification: Added line to fix an error with Gmail and a possible empty array that is returned
+                   && !empty($ret['PARSED'][$i]['EXT'])
                    && is_array($ret['PARSED'][$i]['EXT'])) {
                     $command               = $ret['PARSED'][$i]['EXT'];
                     $parsed[key($command)] = $command[key($command)];
@@ -2781,27 +2848,32 @@ class Net_IMAPProtocol
             break;
 
         default:
+            // ERP-modification: BEGIN IMAP Performance optimizations
+            $startsWithBody = $str[0] == 'B'
+              && ($this->_getSubstr($str, 0, 5) == 'BODY['
+                  || $this->_getSubstr($str, 0, 5) == 'BODY.');
             for ($pos = 0; $pos < $len; $pos++) {
-                if ($this->_getSubstr($str, 0, 5) == 'BODY[' 
-                    || $this->_getSubstr($str, 0, 5) == 'BODY.') {
-                    if ($str[$pos] == ']') {
+                $c = $str[$pos];
+                if ($startsWithBody) {
+                    if ($c == ']') {
                         $pos++;
                         break;
                     }
-                } elseif ($str[$pos] == ' ' 
-                          || $str[$pos] == "\r" 
-                          || $str[$pos] == ')' 
-                          || $str[$pos] == '(' 
-                          || $str[$pos] == "\n" ) {
+                } elseif ($c == ' '
+                          || $c == "\r"
+                          || $c == ')'
+                          || $c == '('
+                          || $c == "\n" ) {
                     break;
                 }
-                if ($str[$pos] == "\\" && $str[$pos + 1 ] == ' ') {
+                if ($str[$pos] == '\\' && $str[$pos + 1 ] == ' ') {
                     $pos++;
                 }
-                if ($str[$pos] == "\\" && $str[$pos + 1 ] == "\\") {
+                if ($str[$pos] == '\\' && $str[$pos + 1 ] == '\\') {
                     $pos++;
                 }
             }
+            // ERP-modification: END IMAP Performance optimizations
             //Advance the string
             if ($pos == 0) {
                 $content_size = 1;
