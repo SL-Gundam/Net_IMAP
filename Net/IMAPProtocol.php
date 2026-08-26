@@ -35,9 +35,9 @@ class Net_IMAPProtocol
      * The auth methods this class support
      * @var array
      */
-    // ERP-modification: Add XOAUTH2 support
+    // ERP-modification: Add XOAUTH2 support, Add PLAIN support
     //var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'LOGIN');
-    var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'LOGIN', 'XOAUTH2');
+    var $supportedAuthMethods = array('DIGEST-MD5', 'CRAM-MD5', 'PLAIN', 'LOGIN', 'XOAUTH2');
 
 
     /**
@@ -565,6 +565,11 @@ class Net_IMAPProtocol
         case 'CRAM-MD5':
             $result = $this->_authCramMD5($uid, $pwd, $cmdid);
             break;
+        // ERP-modification: Add PLAIN support
+        case 'PLAIN':
+            $result = $this->_authPLAIN($uid, $pwd);
+            return $result;
+            break;
         case 'LOGIN':
             $result = $this->_authLOGIN($uid, $pwd, $cmdid);
             break;
@@ -776,6 +781,34 @@ class Net_IMAPProtocol
 
 
 
+    // ERP-modification: Add PLAIN support
+    /**
+     * Authenticates the user using the PLAIN method.
+     *
+     * @param string $uid   The userid to authenticate as.
+     * @param string $pwd   The password to authenticate with.
+     *
+     * @return array Returns an array containing the response
+     * @access private
+     * @since 1.0
+     */
+    function _authPLAIN($uid, $pwd)
+    {
+        $ret = $this->cmdLogin($uid, $pwd);
+        if ($ret instanceOf PEAR_Error) {
+            return $ret;
+        }
+        if (strtoupper($ret['RESPONSE']['CODE']) != 'OK') {
+            return new PEAR_Error($ret['RESPONSE']['CODE'] 
+                                  . ', ' 
+                                  . $ret['RESPONSE']['STR_CODE']);
+        }
+
+        return $ret;
+    }
+
+
+
     /**
      * Returns the name of the best authentication method that the server
      * has advertised.
@@ -791,7 +824,9 @@ class Net_IMAPProtocol
      */
     function _getBestAuthMethod($userMethod = null)
     {
-        $this->cmdCapability();
+        // ERP-modification: Use getServerAuthMethods instead of cmdCapability
+        //$this->cmdCapability();
+        $this->getServerAuthMethods();
 
         if ($userMethod != null) {
             $methods   = array();
@@ -1067,6 +1102,8 @@ class Net_IMAPProtocol
 
             // fill the $this->_serverAuthMethods 
             // and $this->_serverSupportedCapabilities arrays
+            // ERP-modification: Reset _serverAuthMethods to prevent duplicate values
+            $this->_serverAuthMethods = array();
             foreach ($ret['PARSED']['CAPABILITIES'] as $auth_method) {
                 if (strtoupper(substr($auth_method, 0, 5)) == 'AUTH=') {
                     $this->_serverAuthMethods[] = substr($auth_method, 5);
@@ -2110,10 +2147,12 @@ class Net_IMAPProtocol
     ***
     ********************************************************************/
 
+    // ERP-modification: Is not really a capability test. Changed to intended usage
     /**
-     * tell if the server has capability $capability
+    // * tell if the server has capability $capability
+     * Get _serverAuthMethods cached or run cmdCapability if necessary
      *
-     * @return true or false
+     * @return _serverAuthMethods
      * @access public
      * @since 1.0
      */
@@ -2121,9 +2160,9 @@ class Net_IMAPProtocol
     {
         if ($this->_serverAuthMethods == null) {
             $this->cmdCapability();
-            return $this->_serverAuthMethods;
+            //return $this->_serverAuthMethods;
         }
-        return false;
+        return $this->_serverAuthMethods;
     }
 
 
