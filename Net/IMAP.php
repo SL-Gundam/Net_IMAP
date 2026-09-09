@@ -214,7 +214,9 @@ class Net_IMAP extends Net_IMAPProtocol
                 return $ret;
             }
             if (strtoupper($ret['RESPONSE']['CODE']) != 'OK') {
-                $ret = $this->cmdLogout();
+                // ERP-modification: Make sure the proper error is send back
+                //$ret = $this->cmdLogout();
+                $ret2 = $this->cmdLogout();
                 return new PEAR_Error($ret['RESPONSE']['CODE'] 
                                       . ', ' 
                                       . $ret['RESPONSE']['STR_CODE']);
