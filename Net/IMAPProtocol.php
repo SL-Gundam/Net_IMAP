@@ -558,6 +558,10 @@ class Net_IMAPProtocol
         // ERP-modification: Add XOAUTH2 support
         case 'XOAUTH2':
             $result = $this->_authXOAUTH2($uid, $pwd, $cmdid);
+            if ($result instanceOf PEAR_Error) {
+                return $result;
+            }
+            return $this->_genericImapResponseParser($result, $cmdid);
             break;
         case 'DIGEST-MD5':
             $result = $this->_authDigestMD5($uid, $pwd, $cmdid);
@@ -625,6 +629,25 @@ class Net_IMAPProtocol
         if ($error instanceOf PEAR_Error) {
             return $error;
         }
+
+        // On failure the server sends a base64 encoded JSON error as a continuation request ("+ ...")
+        // and waits for an empty line before it sends the tagged NO. Without that reply we would wait for the read timeout.
+        $arguments = '';
+        while (!$this->_recvLn() instanceOf PEAR_Error) {
+            if (substr($this->lastline, 0, 1) === '+') {
+                $error = $this->_send("\r\n");
+                if ($error instanceOf PEAR_Error) {
+                    return $error;
+                }
+                continue;
+            }
+            $reply_code = strtok($this->lastline, ' ');
+            $arguments .= $this->lastline;
+            if (!(strcmp($cmdid, $reply_code))) {
+                break;
+            }
+        }
+        return $arguments;
     }
 
 
@@ -725,6 +748,26 @@ class Net_IMAPProtocol
         if ($error instanceOf PEAR_Error) {
             return $error;
         }
+
+        // ERP-modification
+        // On failure the server sends a base64 encoded JSON error as a continuation request ("+ ...")
+        // and waits for an empty line before it sends the tagged NO. Without that reply we would wait for the read timeout.
+        $arguments = '';
+        while (!$this->_recvLn() instanceOf PEAR_Error) {
+            if (substr($this->lastline, 0, 1) === '+') {
+                $error = $this->_send("\r\n");
+                if ($error instanceOf PEAR_Error) {
+                    return $error;
+                }
+                continue;
+            }
+            $reply_code = strtok($this->lastline, ' ');
+            $arguments .= $this->lastline;
+            if (!(strcmp($cmdid, $reply_code))) {
+                break;
+            }
+        }
+        return $arguments;
     }
 
 
@@ -777,6 +820,26 @@ class Net_IMAPProtocol
         if ($error instanceOf PEAR_Error) {
             return $error;
         }
+
+        // ERP-modification
+        // On failure the server sends a base64 encoded JSON error as a continuation request ("+ ...")
+        // and waits for an empty line before it sends the tagged NO. Without that reply we would wait for the read timeout.
+        $arguments = '';
+        while (!$this->_recvLn() instanceOf PEAR_Error) {
+            if (substr($this->lastline, 0, 1) === '+') {
+                $error = $this->_send("\r\n");
+                if ($error instanceOf PEAR_Error) {
+                    return $error;
+                }
+                continue;
+            }
+            $reply_code = strtok($this->lastline, ' ');
+            $arguments .= $this->lastline;
+            if (!(strcmp($cmdid, $reply_code))) {
+                break;
+            }
+        }
+        return $arguments;
     }
 
 
