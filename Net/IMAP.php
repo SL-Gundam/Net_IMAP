@@ -50,7 +50,7 @@ class Net_IMAP extends Net_IMAPProtocol
     {
         parent::__construct();
         // ERP-modification: We want to do some other stuff before we connect so provide a way to skip this
-        if ($host === NULL) {
+        if ($host !== NULL) {
             $ret             = $this->connect($host, $port, $enableSTARTTLS);
         }
         $this->_encoding = $encoding;
